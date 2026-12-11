@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>CampusPulse — Student Expense Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Top App Bar -->
+    <header class="top-bar no-print">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">₹</div>
+        <div>
+          <h1 class="brand-title">CampusPulse</h1>
+          <p class="brand-subtitle" id="headerPeriodLabel">December 2026</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="themeToggleBtn" title="Toggle Dark/Light Mode" aria-label="Toggle theme">
+          <span id="themeIcon">🌙</span>
+        </button>
+        <button class="icon-btn" id="quickIncomeBtn" title="Log Income / Allowance" aria-label="Log Income">
+          <span>+₹</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Alert Banner Area (80% / 100% Budget Thresholds) -->
+    <div id="alertBannerContainer" class="alert-banner-container no-print"></div>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-content" id="mainContent">
+      <!-- SCREEN 1: HOME DASHBOARD -->
+      <section class="screen active" id="screen-home" data-screen="home">
+        <!-- Safe-to-Spend Hero Card -->
+        <article class="hero-card" id="safeToSpendCard">
+          <div class="hero-top">
+            <div>
+              <span class="eyebrow">Daily Safe-to-Spend</span>
+              <div class="hero-amount" id="safeToSpendValue">₹0</div>
+              <p class="hero-meta" id="safeToSpendSub">Loading budget...</p>
+            </div>
+            <div class="hero-ring-wrap">
+              <svg class="progress-ring" viewBox="0 0 84 84" width="84" height="84">
+                <circle class="ring-bg" cx="42" cy="42" r="35" />
+                <circle class="ring-fg" id="heroBudgetRing" cx="42" cy="42" r="35" />
+              </svg>
+              <span class="ring-label" id="heroBudgetPct">0%</span>
+            </div>
+          </div>
+          <div class="hero-stats-row">
+            <div class="hero-stat">
+              <span class="stat-label">Spent</span>
+              <strong class="stat-val" id="homeTotalSpent">₹0</strong>
+            </div>
+            <div class="hero-stat">
+              <span class="stat-label">Remaining</span>
+              <strong class="stat-val" id="homeRemaining">₹0</strong>
+            </div>
+            <div class="hero-stat">
+              <span class="stat-label">Income</span>
+              <strong class="stat-val positive" id="homeTotalIncome">₹0</strong>
+            </div>
+          </div>
+        </article>
+
+        <!-- Burn Rate Pill -->
+        <div class="insight-pill" id="homeBurnRatePill">
+          <span class="pill-icon">🔥</span>
+          <span class="pill-text" id="homeBurnRateText">Calculating spending pace...</span>
+        </div>
+
+        <!-- 1-Tap Quick Templates (Ultra-fast student presets) -->
+        <section class="section-block">
+          <div class="section-header">
+            <h2>1-Tap Quick Log</h2>
+            <span class="hint-text">Tap to prefill</span>
+          </div>
+          <div class="quick-presets-row" id="quickPresetsRow"></div>
+        </section>
+
+        <!-- Pending Split IOUs Summary -->
+        <section class="section-block" id="homePendingSplitsSection" hidden>
+          <div class="section-header">
+            <h2>Pending Split IOUs</h2>
+            <button class="text-btn" id="viewAllSplitsBtn">See all</button>
+          </div>
+          <div class="split-summary-list" id="homePendingSplitsList"></div>
+        </section>
+
+        <!-- Recent Transactions -->
+        <section class="section-block">
+          <div class="section-header">
+            <h2>Recent Activity</h2>
+            <button class="text-btn" data-nav="history">View all</button>
+          </div>
+          <div class="tx-list" id="homeRecentList"></div>
+        </section>
+      </section>
+
+      <!-- SCREEN 2: EXPENSE HISTORY & SEARCH -->
+      <section class="screen" id="screen-history" data-screen="history">
+        <div class="screen-head">
+          <h2>Expense History</h2>
+          <div class="export-actions">
+            <button class="chip-btn" id="exportCsvBtn">⬇ CSV</button>
+            <button class="chip-btn" id="exportPdfBtn">🖨 PDF</button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="search-filter-box">
+          <div class="search-input-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="search" id="historySearchInput" placeholder="Search merchant, notes, #tag..." />
+          </div>
+          <button class="filter-toggle-btn" id="toggleFiltersBtn" aria-expanded="false">
+            ⚙ Filters <span class="badge-count" id="activeFilterCount" hidden>0</span>
+          </button>
+        </div>
+
+        <!-- Collapsible Multi-Criteria Filter Panel -->
+        <div class="filters-panel" id="filtersPanel" hidden>
+          <div class="filter-grid">
+            <label class="field">
+              <span>Type</span>
+              <select id="filterEntryType">
+                <option value="all">Expenses & Income</option>
+                <option value="expense">Expenses Only</option>
+                <option value="income">Income Only</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Category</span>
+              <select id="filterCategory">
+                <option value="all">All Categories</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Payment Mode</span>
+              <select id="filterPaymentMode">
+                <option value="all">All Modes</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Tag</span>
+              <select id="filterTag">
+                <option value="all">All Tags</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>From Date</span>
+              <input type="date" id="filterDateFrom" />
+            </label>
+            <label class="field">
+              <span>To Date</span>
+              <input type="date" id="filterDateTo" />
+            </label>
+            <label class="field">
+              <span>Min Amount</span>
+              <input type="number" id="filterMinAmount" placeholder="0" min="0" />
+            </label>
+            <label class="field">
+              <span>Max Amount</span>
+              <input type="number" id="filterMaxAmount" placeholder="Any" min="0" />
+            </label>
+          </div>
+          <div class="filter-toggles-row">
+            <label class="check-pill">
+              <input type="checkbox" id="filterRecurringOnly" />
+              <span>Recurring only</span>
+            </label>
+            <label class="check-pill">
+              <input type="checkbox" id="filterPendingSplitOnly" />
+              <span>Unsettled Splits (IOUs)</span>
+            </label>
+            <button class="text-btn danger" id="resetFiltersBtn">Reset all</button>
+          </div>
+        </div>
+
+        <!-- Filtered Summary Bar -->
+        <div class="filtered-summary" id="filteredSummaryBar">
+          <span id="filteredCountLabel">0 entries</span>
+          <strong id="filteredTotalLabel">₹0</strong>
+        </div>
+
+        <div class="tx-list" id="historyList"></div>
+      </section>
+
+      <!-- SCREEN 3: ANALYTICS & INSIGHTS -->
+      <section class="screen" id="screen-analytics" data-screen="analytics">
+        <div class="screen-head">
+          <h2>Analytics & Insights</h2>
+          <div class="segmented-control" id="trendRangeTabs" role="tablist">
+            <button class="seg-btn active" data-range="weekly">Weekly</button>
+            <button class="seg-btn" data-range="monthly">Monthly</button>
+            <button class="seg-btn" data-range="semester">Semester</button>
+          </div>
+        </div>
+
+        <!-- 4 Overview KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Spent</span>
+            <strong class="kpi-value" id="kpiSpent">₹0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Remaining Budget</span>
+            <strong class="kpi-value" id="kpiRemaining">₹0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Total Income</span>
+            <strong class="kpi-value positive" id="kpiIncome">₹0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Daily Avg Spend</span>
+            <strong class="kpi-value" id="kpiDailyAvg">₹0</strong>
+          </div>
+        </div>
+
+        <!-- Smart Insights Cards -->
+        <section class="card-panel">
+          <h3>Smart Insights</h3>
+          <div class="insights-list" id="smartInsightsList"></div>
+        </section>
+
+        <!-- Category Breakdown Donut Chart -->
+        <section class="card-panel">
+          <div class="panel-head">
+            <h3>Category Breakdown</h3>
+            <span class="hint-text" id="donutTotalLabel"></span>
+          </div>
+          <div class="donut-layout">
+            <div class="donut-wrap" id="categoryDonutChart"></div>
+            <div class="donut-legend" id="categoryDonutLegend"></div>
+          </div>
+        </section>
+
+        <!-- Spending Trends Bar/Line Chart -->
+        <section class="card-panel">
+          <div class="panel-head">
+            <h3>Spending Trend</h3>
+            <span class="hint-text" id="trendSubtitle">Last 7 days</span>
+          </div>
+          <div class="chart-scroll" id="spendingTrendChart"></div>
+        </section>
+
+        <!-- Budget vs Actual Progress Bars -->
+        <section class="card-panel">
+          <h3>Budget vs. Actual by Category</h3>
+          <div class="budget-bars-list" id="budgetVsActualList"></div>
+        </section>
+
+        <!-- Payment Mode Distribution -->
+        <section class="card-panel">
+          <h3>Payment Mode Distribution</h3>
+          <div class="payment-dist-list" id="paymentModeChart"></div>
+        </section>
+      </section>
+
+      <!-- SCREEN 4: BUDGET & PROFILE -->
+      <section class="screen" id="screen-budget" data-screen="budget">
+        <div class="screen-head">
+          <h2>Budget & Profile</h2>
+        </div>
+
+        <!-- Student Profile & Currency Settings -->
+        <section class="card-panel">
+          <h3>Student Preferences</h3>
+          <form id="profileSettingsForm" class="stack-form">
+            <div class="form-row-2">
+              <label class="field">
+                <span>Student Name</span>
+                <input type="text" id="settingStudentName" placeholder="e.g., Aarav" />
+              </label>
+              <label class="field">
+                <span>Default Currency</span>
+                <select id="settingCurrency">
+                  <option value="INR">₹ INR (Indian Rupee)</option>
+                  <option value="USD">$ USD (US Dollar)</option>
+                  <option value="EUR">€ EUR (Euro)</option>
+                  <option value="GBP">£ GBP (British Pound)</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label class="field">
+                <span>Monthly Budget Limit</span>
+                <input type="number" id="settingMonthlyBudget" min="0" step="50" />
+              </label>
+              <label class="field">
+                <span>Semester Budget Limit</span>
+                <input type="number" id="settingSemesterBudget" min="0" step="100" />
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label class="field">
+                <span>Semester Start</span>
+                <input type="date" id="settingSemesterStart" />
+              </label>
+              <label class="field">
+                <span>Semester End</span>
+                <input type="date" id="settingSemesterEnd" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Default Payment Mode (for 3-Tap Log)</span>
+              <select id="settingDefaultPayment"></select>
+            </label>
+            <button type="submit" class="primary-btn">Save Budget & Preferences</button>
+          </form>
+        </section>
+
+        <!-- Per-Category Budget Caps -->
+        <section class="card-panel">
+          <div class="panel-head">
+            <h3>Category Budget Caps</h3>
+            <span class="hint-text">Alerts at 80% & 100%</span>
+          </div>
+          <div id="categoryCapsEditor" class="caps-editor-list"></div>
+          <button class="secondary-btn" id="saveCategoryCapsBtn">Save Category Caps</button>
+        </section>
+
+        <!-- Custom Categories -->
+        <section class="card-panel">
+          <h3>Custom Categories</h3>
+          <form id="addCategoryForm" class="inline-add-form">
+            <input type="text" id="newCatEmoji" placeholder="🎯" maxlength="4" class="emoji-input" />
+            <input type="text" id="newCatName" placeholder="Category name (e.g., Lab Supplies)" required />
+            <button type="submit" class="secondary-btn">Add</button>
+          </form>
+          <div class="tags-cloud" id="customCategoriesList"></div>
+        </section>
+
+        <!-- Income & Allowance Log -->
+        <section class="card-panel">
+          <div class="panel-head">
+            <h3>Income & Allowances</h3>
+            <button class="chip-btn" id="addIncomeFromBudgetBtn">+ Add Income</button>
+          </div>
+          <div class="tx-list compact" id="incomeList"></div>
+        </section>
+
+        <!-- Data Backup & Demo Controls -->
+        <section class="card-panel">
+          <h3>Data & Storage</h3>
+          <div class="btn-row-wrap">
+            <button class="secondary-btn" id="exportJsonBackupBtn">Export JSON Backup</button>
+            <label class="secondary-btn file-btn">
+              Import JSON
+              <input type="file" id="importJsonBackupInput" accept="application/json" hidden />
+            </label>
+            <button class="secondary-btn" id="seedDemoDataBtn">Load Sample Student Data</button>
+            <button class="danger-btn" id="clearAllDataBtn">Reset App Data</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar with Central 3-Tap FAB -->
+    <nav class="bottom-nav no-print" aria-label="Main navigation">
+      <button class="nav-item active" data-nav="home">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">Home</span>
+      </button>
+      <button class="nav-item" data-nav="history">
+        <span class="nav-icon">🧾</span>
+        <span class="nav-label">History</span>
+      </button>
+      <button class="fab-add" id="openQuickAddBtn" aria-label="Quick Add Expense">
+        <span>+</span>
+      </button>
+      <button class="nav-item" data-nav="analytics">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Insights</span>
+      </button>
+      <button class="nav-item" data-nav="budget">
+        <span class="nav-icon">🎯</span>
+        <span class="nav-label">Budget</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: 3-TAP QUICK ADD EXPENSE SHEET -->
+  <div class="modal-backdrop no-print" id="expenseModal" hidden>
+    <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="expenseModalTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="expenseModalTitle">Quick Log Expense</h2>
+        <button class="icon-btn" id="closeExpenseModalBtn" aria-label="Close">✕</button>
+      </div>
+
+      <form id="expenseForm" class="expense-form">
+        <input type="hidden" id="expenseEditId" />
+
+        <!-- TAP 1 & 2: Amount + Category Chips (Always visible for <= 3 taps) -->
+        <div class="amount-hero-input">
+          <select id="expenseCurrency" class="currency-select" aria-label="Currency">
+            <option value="INR">₹</option>
+            <option value="USD">$</option>
+            <option value="EUR">€</option>
+            <option value="GBP">£</option>
+          </select>
+          <input
+            type="number"
+            id="expenseAmount"
+            placeholder="0"
+            step="0.01"
+            min="0.01"
+            inputmode="decimal"
+            required
+            autofocus
+          />
+        </div>
+
+        <div class="field-block">
+          <span class="field-label">Category</span>
+          <div class="category-chips-grid" id="expenseCategoryChips"></div>
+        </div>
+
+        <!-- Defaulted Essential Strip (Payment Mode + Title) -->
+        <div class="form-row-2">
+          <label class="field">
+            <span>Payment Mode</span>
+            <select id="expensePaymentMode"></select>
+          </label>
+          <label class="field">
+            <span>Title / Merchant</span>
+            <input type="text" id="expenseTitle" placeholder="e.g., Campus Canteen" />
+          </label>
+        </div>
+
+        <!-- Expandable Optional Details Drawer (Keeps main flow ultra-fast) -->
+        <details class="more-details-drawer" id="moreDetailsDrawer">
+          <summary>More details (Date, Tags, Receipt, Recurring, Split IOU)</summary>
+          <div class="drawer-body">
+            <label class="field">
+              <span>Date & Time</span>
+              <input type="datetime-local" id="expenseDateTime" required />
+            </label>
+
+            <label class="field">
+              <span>Notes / Memo</span>
+              <input type="text" id="expenseNotes" placeholder="Optional short memo..." />
+            </label>
+
+            <div class="field-block">
+              <span class="field-label">Tags</span>
+              <div class="preset-tags-row" id="presetTagsRow">
+                <button type="button" class="tag-chip" data-tag="#exam-week">#exam-week</button>
+                <button type="button" class="tag-chip" data-tag="#trip">#trip</button>
+                <button type="button" class="tag-chip" data-tag="#shared">#shared</button>
+                <button type="button" class="tag-chip" data-tag="#hostel">#hostel</button>
+              </div>
+              <input type="text" id="expenseTags" placeholder="#exam-week, #shared (comma or space separated)" />
+            </div>
+
+            <div class="field-block">
+              <span class="field-label">Receipt Attachment</span>
+              <div class="receipt-upload-row">
+                <label class="secondary-btn file-btn">
+                  📷 Upload / Snap Receipt
+                  <input type="file" id="expenseReceiptInput" accept="image/*" capture="environment" hidden />
+                </label>
+                <button type="button" class="text-btn danger" id="removeReceiptBtn" hidden>Remove</button>
+              </div>
+              <img id="expenseReceiptPreview" class="receipt-preview" alt="Receipt preview" hidden />
+            </div>
+
+            <div class="toggle-cards-row">
+              <label class="toggle-card">
+                <input type="checkbox" id="expenseRecurring" />
+                <div>
+                  <strong>Recurring Expense</strong>
+                  <small>Rent, gym, OTT subscription</small>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="expenseSplit" />
+                <div>
+                  <strong>Split Expense (IOU)</strong>
+                  <small>Track shared bills & pending owes</small>
+                </div>
+              </label>
+            </div>
+
+            <div class="split-details-box" id="splitDetailsBox" hidden>
+              <div class="form-row-2">
+                <label class="field">
+                  <span>Split With (Friends)</span>
+                  <input type="text" id="expenseSplitWith" placeholder="e.g., Rohan, Maya" />
+                </label>
+                <label class="field">
+                  <span>Amount Owed to You</span>
+                  <input type="number" id="expenseOwedAmount" step="0.01" min="0" placeholder="Auto 50%" />
+                </label>
+              </div>
+              <label class="check-pill">
+                <input type="checkbox" id="expenseSplitSettled" />
+                <span>Already settled</span>
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <!-- TAP 3: Primary Save CTA -->
+        <div class="sheet-actions">
+          <button type="button" class="danger-btn" id="deleteExpenseBtn" hidden>Delete</button>
+          <button type="submit" class="primary-btn full-grow" id="saveExpenseBtn">Save Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: INCOME / ALLOWANCE -->
+  <div class="modal-backdrop no-print" id="incomeModal" hidden>
+    <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="incomeModalTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h2 id="incomeModalTitle">Log Income / Allowance</h2>
+        <button class="icon-btn" id="closeIncomeModalBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="incomeForm" class="stack-form">
+        <div class="form-row-2">
+          <label class="field">
+            <span>Amount</span>
+            <input type="number" id="incomeAmount" step="0.01" min="0.01" placeholder="5000" required />
+          </label>
+          <label class="field">
+            <span>Source</span>
+            <select id="incomeSource">
+              <option value="Pocket Money">Pocket Money / Allowance</option>
+              <option value="Part-Time Job">Part-Time / Freelance</option>
+              <option value="Scholarship">Scholarship / Stipend</option>
+              <option value="Gift / Other">Gift / Reimbursement</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span>Date</span>
+            <input type="date" id="incomeDate" required />
+          </label>
+          <label class="field">
+            <span>Notes</span>
+            <input type="text" id="incomeNotes" placeholder="e.g., Dec allowance" />
+          </label>
+        </div>
+        <button type="submit" class="primary-btn">Save Income</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: RECEIPT LIGHTBOX -->
+  <div class="modal-backdrop no-print" id="receiptModal" hidden>
+    <div class="lightbox-card">
+      <div class="sheet-header">
+        <h3>Receipt Attachment</h3>
+        <button class="icon-btn" id="closeReceiptModalBtn">✕</button>
+      </div>
+      <img id="lightboxImage" alt="Expense receipt" />
+    </div>
+  </div>
+
+  <!-- PRINTABLE PDF SUMMARY REPORT (Hidden on screen, visible on print/PDF export) -->
+  <section id="printableReport" class="print-only"></section>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/analytics.js"></script>
+  <script defer src="js/charts.js"></script>
+  <script defer src="js/export.js"></script>
+  <script defer src="js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
